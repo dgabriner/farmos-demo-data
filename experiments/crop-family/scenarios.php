@@ -44,6 +44,8 @@ foreach ($scenarios as $label => [$csv, $before, $after]) {
   File::create(['uid' => 1, 'status' => 1, 'filename' => $name, 'uri' => "$dir/$name", 'filemime' => 'text/csv'])->save();
   $migration = $manager->createInstance('csv_taxonomy_term:plant_type', ['source' => ['path' => "$dir/$name"]]);
   $migration->setStatus(MigrationInterface::STATUS_IDLE);
+  $imported_before = (int) $migration->getIdMap()->importedCount();
+  $messages_before = (int) $migration->getIdMap()->messageCount();
   try {
     (new MigrateExecutable($migration, new MigrateMessage()))->import();
     $map = $migration->getIdMap();
@@ -57,7 +59,8 @@ foreach ($scenarios as $label => [$csv, $before, $after]) {
       $refs = reset($terms)->get('crop_family')->referencedEntities();
       $family = $refs ? $refs[0]->label() : '-';
     }
-    $outcome = sprintf('imported=%d messages=%d family=%s', $map->importedCount(), $map->messageCount(), $family);
+    // The id map is shared by every run of this migration, so report this run's delta.
+    $outcome = sprintf('imported=%d messages=%d family=%s', $map->importedCount() - $imported_before, $map->messageCount() - $messages_before, $family);
     $detail = implode('; ', $msgs);
   }
   catch (\Throwable $e) {

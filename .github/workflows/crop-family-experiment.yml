@@ -36,7 +36,9 @@ jobs:
           docker exec farmos drush en -y $MODULES
       - name: Locate importer source in the container
         run: |
-          F=$(docker exec farmos find / -name CsvImportMigrationBase.php -not -path '*/proc/*' 2>/dev/null | head -1)
+          docker exec farmos find / -name CsvImportMigrationBase.php -not -path '/proc/*' 2>/dev/null || true
+          # The copy PHP actually loads (there can be more than one on disk).
+          F=$(docker exec farmos drush php:eval 'echo (new ReflectionClass("Drupal\\farm_import_csv\\Plugin\\Derivative\\CsvImportMigrationBase"))->getFileName();')
           echo "importer file: $F"
           echo "SRC=$F" >> "$GITHUB_ENV"
           docker exec farmos sh -c 'ls vendor/bin/phpunit /opt/drupal/vendor/bin/phpunit 2>&1 | head -2' || true
