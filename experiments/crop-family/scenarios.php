@@ -73,4 +73,6 @@ foreach ($scenarios as $label => [$csv, $before, $after]) {
   printf("RESULT patched=%d | %s | outcome: %s | expected: %s | %s | %s\n", $patched, $label, $outcome, $expected, $match ? 'AS-EXPECTED' : 'MISMATCH', $detail);
 }
 echo $failed ? "SCENARIOS MISMATCH\n" : "SCENARIOS AS EXPECTED\n";
-exit($failed ? 1 : 0);
+if ($failed) {
+  exit(1);
+}
