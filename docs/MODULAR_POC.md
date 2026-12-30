@@ -32,27 +32,31 @@ python scripts/select_scenario.py --scenario orchard --minimal --out build/orcha
 ## Expected and actual counts
 
 Expected comes from the selector (from the CSV rows); actual is counted in the farmOS database
-after import (CI run 52839300607, farmOS 4.x image digest `sha256:a441...a7a1`, SQLite).
+after import (CI run 52840969442, farmOS 4.x image digest `sha256:a441...a7a1`, SQLite).
 
-| Selection | Terms | Assets | Logs | Modules enabled | Import result | Relationship checks |
+| Selection | Terms | Assets | Logs | Modules | Import result | Relationship comparisons |
 |---|---|---|---|---|---|---|
-| Full dataset (existing job, unchanged) | 8 / 8 | 14 / 14 | 21 / 21 | 18 | pass | not applicable (count checks only) |
-| `orchard` (with `farm-base`) | 5 / 5 | 8 / 8 | 9 / 9 | 17 | pass, 0 skipped, 0 messages | 64 compared, 0 mismatches |
-| `orchard --minimal` | 3 / 3 | 4 / 4 | 5 / 5 | 13 | pass, 0 skipped, 0 messages | 38 compared, 0 mismatches |
-| `orchard` + `vineyard` | 6 / 6 | 10 / 10 | 13 / 13 | 17 | pass, 0 skipped, 0 messages | 86 compared, 0 mismatches |
+| `orchard` (with `farm-base`) | 5 / 5 | 8 / 8 | 9 / 9 | 17 | pass, 0 skipped, 0 messages | 64, 0 mismatches |
+| `orchard --minimal` | 3 / 3 | 4 / 4 | 5 / 5 | 13 | pass, 0 skipped, 0 messages | 38, 0 mismatches |
+| `vineyard` | 5 / 5 | 8 / 8 | 8 / 8 | 17 | pass, 0 skipped, 0 messages | 60, 0 mismatches |
+| `field-crops` | 6 / 6 | 10 / 10 | 12 / 12 | 18 | pass, 0 skipped, 0 messages | 82, 0 mismatches |
+| `orchard` + `vineyard` | 6 / 6 | 10 / 10 | 13 / 13 | 17 | pass, 0 skipped, 0 messages | 86, 0 mismatches |
+| `all` (full dataset, via the selector) | 8 / 8 | 14 / 14 | 21 / 21 | 18 | pass, 0 skipped, 0 messages | 130, 0 mismatches |
+| Full dataset (original job, unchanged) | 8 / 8 | 14 / 14 | 21 / 21 | 18 | pass | count checks only |
 
 Format is expected / actual. Each CSV file's rows equalled its imported count with 0 migration
 messages in every case. Plants resolved to their fields (Almond Block 1 to North Orchard Block;
 Cabernet Block A to Vineyard Block A). The combined selection equals the union of the two
-single selections (checked in a unit test); the 14 shared records (4 terms, 6 assets and 4 logs, all from
+single selections (checked in a unit test; the full-dataset row is the union of all three crops plus base); the 14 shared records (4 terms, 6 assets and 4 logs, all from
 `farm-base`) appear once: 22 + 21 records selected separately, 29 combined.
 
-Job times: 44 to 58 seconds each. Static job: 34 unit tests (24 existing + 10 new), and the
-`--strict` checker on all three selections.
+Each row is a separate job with its own fresh container. Job times: under about a minute each. Static job: 34 unit tests (24 existing + 10 new), and the
+`--strict` checker on six selections. CI also runs `diff -r` between the `all` selection and the
+original dataset: identical.
 
 ## Verification that the verifier can fail
 
-A throwaway branch (deleted afterwards; run 52839586422) tampered with `expected.json` (wrong
+A throwaway branch (deleted afterwards; run 52839586422, on the orchard job) tampered with `expected.json` (wrong
 parent, a missing log, an extra asset). The import job failed with exactly those 3 mismatches.
 Without that, "0 mismatches" would say little.
 
@@ -88,12 +92,18 @@ Without that, "0 mismatches" would say little.
 - Re-expressing the dataset as a subset also tested the dataset's own hygiene: nothing needed
   fixing.
 
+## Status
+
+The branch is based on `main` at `a952344`. A separate CSV-checker usability branch
+(`feature/csv-check-usability`) is being finalized independently and touches `README.md` and
+`docs/IMPORT_TESTING.md` too; this branch will be synchronized and re-tested after it merges.
+The dataset files are identical to `main`.
+
 ## Limits of this experiment
 
 - One database (SQLite), one image digest, farmOS 4.x, not through the farm_demo module.
 - Selected from the CSVs, not generated; no geometry, no relative dates.
-- Not tested: adding a scenario to a site that already has another (re-import / duplicates),
-  and a vineyard-only or field-crops-only import (those pass the static check and unit tests only).
+- Not tested: adding a scenario to a site that already has another (re-import / duplicates).
 - `expected.json` is derived from the same CSV rows, so it catches import problems but not
   errors in the dataset itself.
 
