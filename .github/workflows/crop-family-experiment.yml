@@ -1,0 +1,64 @@
+name: Crop family experiment
+# Experiment only: reproduces a farmOS CSV importer bug and tests a candidate fix in a
+# throwaway container. Nothing here is submitted upstream.
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/crop-family-fix]
+
+permissions:
+  contents: read
+
+env:
+  FARMOS_IMAGE: farmos/farmos:4.x
+  MODULES: >-
+    farm_import_csv farm_plant farm_plant_type farm_animal farm_animal_type farm_land
+    farm_land_types farm_equipment farm_equipment_type farm_harvest farm_input
+    farm_activity farm_observation farm_seeding farm_transplanting farm_maintenance
+
+jobs:
+  experiment:
+    name: patched=${{ matrix.patched }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        patched: ["0", "1"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start and install farmOS
+        run: |
+          docker run -d --name farmos "$FARMOS_IMAGE"
+          sleep 5
+          docker inspect --format='image: {{index .RepoDigests 0}}' "$FARMOS_IMAGE"
+          docker exec farmos mkdir -p /opt/drupal/web/sites/default/files
+          docker exec farmos drush site-install -y --db-url=sqlite://localhost/sites/default/files/db.sqlite --account-name=admin --account-pass=admin
+          docker exec farmos drush en -y $MODULES
+      - name: Locate importer source in the container
+        run: |
+          F=$(docker exec farmos find / -name CsvImportMigrationBase.php -not -path '*/proc/*' 2>/dev/null | head -1)
+          echo "importer file: $F"
+          echo "SRC=$F" >> "$GITHUB_ENV"
+          docker exec farmos sh -c 'ls vendor/bin/phpunit /opt/drupal/vendor/bin/phpunit 2>&1 | head -2' || true
+      - name: Apply candidate fix to the container (patched=1 only)
+        if: matrix.patched == '1'
+        run: |
+          mkdir -p work/modules/core/import/modules/csv/src/Plugin/Derivative
+          docker cp "farmos:$SRC" work/modules/core/import/modules/csv/src/Plugin/Derivative/CsvImportMigrationBase.php
+          cd work
+          git apply --include='modules/core/import/modules/csv/src/*' -v ../experiments/crop-family/upstream-fix.patch
+          docker cp modules/core/import/modules/csv/src/Plugin/Derivative/CsvImportMigrationBase.php "farmos:$SRC"
+          docker exec farmos drush cr
+          docker exec farmos grep -n -B2 -A6 "skip_on_empty" "$SRC" | head -40
+      - name: Scenarios A-D (plant_type importer)
+        run: |
+          docker cp experiments/crop-family/scenarios.php farmos:/tmp/scenarios.php
+          docker exec -e PATCHED=${{ matrix.patched }} farmos drush php:script /tmp/scenarios.php
+      - name: Probe other single-valued references
+        if: always()
+        run: |
+          docker cp experiments/crop-family/probe_single_valued.php farmos:/tmp/probe.php
+          docker exec farmos drush php:script /tmp/probe.php
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs farmos | tail -50
