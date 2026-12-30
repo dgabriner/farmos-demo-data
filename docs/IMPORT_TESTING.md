@@ -5,7 +5,7 @@
 `farmos_csv_check.py` (Python stdlib) checks encoding, columns, required values, commas in
 names, term/asset/equipment references and their order, and date/number validity, using rules
 read from the farmOS 4.x importer source (`rules/farmos-4x.json`, farmOS commit `c5c2b59`).
-Result on the dataset: 0 errors, 0 warnings (also with `--strict`). 32 unit tests pass.
+Result on the dataset: 0 errors, 0 warnings (also with `--strict`). 42 unit tests pass (32 for the checker, 10 for the experimental scenario selector).
 This is not proof that an import succeeds.
 
 ## Import test (CI)
@@ -24,6 +24,12 @@ This is not proof that an import succeeds.
 - Result: all 15 files passed; plants resolved to their fields.
 - The first run **failed** and found a real defect (missing `crop family` column on
   plant_type terms), now fixed in the data and the checker's rules.
+
+## Experimental scenario imports
+
+On the branch `experiment/modular-orchard-scenario`, CI also imports three selections (orchard,
+orchard minimal, orchard + vineyard) into separate fresh containers and compares the database
+with an expected list. Results and limits: [MODULAR_POC.md](MODULAR_POC.md).
 
 ## Not done
 
