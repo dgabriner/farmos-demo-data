@@ -26,6 +26,12 @@ jobs:
       - uses: actions/checkout@v7
       - run: python3 -m unittest discover -s tests
       - run: python3 farmos_csv_check.py "$DATASET"
+      - name: Experimental scenarios pass the static checker (--strict)
+        run: |
+          python3 scripts/select_scenario.py --scenario orchard --out build/a
+          python3 scripts/select_scenario.py --scenario orchard --minimal --out build/b
+          python3 scripts/select_scenario.py --scenario orchard --scenario vineyard --out build/c
+          for d in a b c; do python3 farmos_csv_check.py build/$d --strict; done
 
   import:
     name: Import into farmOS (4.x image, SQLite)
@@ -51,6 +57,52 @@ jobs:
           docker cp "$DATASET/." farmos:/opt/drupal/web/sites/default/files/demo/
           docker cp scripts/import_csvs.php farmos:/tmp/import_csvs.php
       - name: Import CSVs in file order
+        run: docker exec farmos drush php:script /tmp/import_csvs.php
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs farmos | tail -50
+
+  # EXPERIMENTAL: each selection is imported into its own fresh container, with only the
+  # modules that selection needs. import_csvs.php then compares the database with the
+  # expected.json written by the selector (exact names, parents, assets, locations, equipment).
+  scenario:
+    name: "Scenario import: ${{ matrix.name }}"
+    needs: static
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: orchard
+            args: --scenario orchard
+          - name: orchard-minimal
+            args: --scenario orchard --minimal
+          - name: orchard+vineyard
+            args: --scenario orchard --scenario vineyard
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select scenario records
+        run: python3 scripts/select_scenario.py ${{ matrix.args }} --out build/scenario
+      - name: Start farmOS container
+        run: |
+          docker run -d --name farmos "$FARMOS_IMAGE"
+          sleep 5
+          docker inspect --format='image: {{index .RepoDigests 0}}' "$FARMOS_IMAGE"
+          docker exec farmos mkdir -p /opt/drupal/web/sites/default/files
+      - name: Install farmOS
+        run: docker exec farmos drush site-install -y --db-url=sqlite://localhost/sites/default/files/db.sqlite --account-name=admin --account-pass=admin
+      - name: Enable only the modules this selection needs
+        run: |
+          MODS=$(python3 scripts/select_scenario.py --out build/scenario --print-modules)
+          echo "modules: $MODS"
+          docker exec farmos drush en -y $MODS
+          docker exec farmos drush cr
+      - name: Copy selection and import script
+        run: |
+          docker exec farmos mkdir -p /opt/drupal/web/sites/default/files/demo
+          docker cp build/scenario/. farmos:/opt/drupal/web/sites/default/files/demo/
+          docker cp scripts/import_csvs.php farmos:/tmp/import_csvs.php
+      - name: Import and verify
         run: docker exec farmos drush php:script /tmp/import_csvs.php
       - name: Container logs on failure
         if: failure()
