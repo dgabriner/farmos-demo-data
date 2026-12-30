@@ -31,7 +31,12 @@ jobs:
           python3 scripts/select_scenario.py --scenario orchard --out build/a
           python3 scripts/select_scenario.py --scenario orchard --minimal --out build/b
           python3 scripts/select_scenario.py --scenario orchard --scenario vineyard --out build/c
-          for d in a b c; do python3 farmos_csv_check.py build/$d --strict; done
+          python3 scripts/select_scenario.py --scenario vineyard --out build/d
+          python3 scripts/select_scenario.py --scenario field-crops --out build/e
+          python3 scripts/select_scenario.py --scenario all --out build/all
+          for d in a b c d e all; do python3 farmos_csv_check.py build/$d --strict; done
+      - name: Selecting everything reproduces the original dataset byte for byte
+        run: diff -r --exclude=expected.json --exclude=README.md build/all "$DATASET"
 
   import:
     name: Import into farmOS (4.x image, SQLite)
@@ -79,6 +84,12 @@ jobs:
             args: --scenario orchard --minimal
           - name: orchard+vineyard
             args: --scenario orchard --scenario vineyard
+          - name: vineyard
+            args: --scenario vineyard
+          - name: field-crops
+            args: --scenario field-crops
+          - name: all (full dataset)
+            args: --scenario all
     steps:
       - uses: actions/checkout@v7
       - name: Select scenario records
