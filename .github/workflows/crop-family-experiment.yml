@@ -59,6 +59,10 @@ jobs:
         run: |
           docker cp experiments/crop-family/scenarios.php farmos:/tmp/scenarios.php
           docker exec -e PATCHED=${{ matrix.patched }} farmos drush php:script /tmp/scenarios.php
+      - name: Animal asset scenarios (required animal type stays enforced)
+        run: |
+          docker cp experiments/crop-family/animal_scenarios.php farmos:/tmp/animal_scenarios.php
+          docker exec -e PATCHED=${{ matrix.patched }} farmos drush php:script /tmp/animal_scenarios.php
       - name: Probe other single-valued references
         if: always()
         run: |
