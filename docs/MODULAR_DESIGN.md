@@ -2,8 +2,12 @@
 
 Context: the farm_demo maintainer suggested letting users pick the type of operation when
 generating demo records. This note explores how the existing dataset could be split into
-reusable scenarios. **Nothing here is implemented; the working dataset in `data/` is unchanged,
+reusable scenarios. **The design below is not implemented; the working dataset in `data/` is unchanged,
 and nothing should change in farm_demo before discussing the design with the maintainers.**
+A small experiment on the branch `experiment/modular-orchard-scenario` selects and imports the
+orchard (and orchard + vineyard) from the unchanged dataset without a manifest: see
+[MODULAR_POC.md](MODULAR_POC.md). It found that orchard's referenced dependencies are smaller
+than the `equipment-irrigation` scenario proposed here.
 
 ## What the current data contains
 
