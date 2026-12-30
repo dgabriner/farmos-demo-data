@@ -45,11 +45,14 @@ jobs:
       - name: Apply candidate fix to the container (patched=1 only)
         if: matrix.patched == '1'
         run: |
-          mkdir -p work/modules/core/import/modules/csv/src/Plugin/Derivative
-          docker cp "farmos:$SRC" work/modules/core/import/modules/csv/src/Plugin/Derivative/CsvImportMigrationBase.php
-          cd work
-          git apply --include='modules/core/import/modules/csv/src/*' -v ../experiments/crop-family/upstream-fix.patch
-          docker cp modules/core/import/modules/csv/src/Plugin/Derivative/CsvImportMigrationBase.php "farmos:$SRC"
+          # Work outside the checkout: inside a git repo, git apply resolves paths relative to cwd.
+          W="$RUNNER_TEMP/work"
+          D=modules/core/import/modules/csv/src/Plugin/Derivative
+          mkdir -p "$W/$D"
+          docker cp "farmos:$SRC" "$W/$D/CsvImportMigrationBase.php"
+          cd "$W"
+          git apply -v --include='modules/core/import/modules/csv/src/*' "$GITHUB_WORKSPACE/experiments/crop-family/upstream-fix.patch"
+          docker cp "$W/$D/CsvImportMigrationBase.php" "farmos:$SRC"
           docker exec farmos drush cr
           docker exec farmos grep -n -B2 -A6 "skip_on_empty" "$SRC" | head -40
       - name: Scenarios A-D (plant_type importer)
