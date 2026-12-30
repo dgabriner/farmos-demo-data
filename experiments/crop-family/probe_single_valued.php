@@ -51,6 +51,16 @@ if (!$flagged) {
   echo "  (none)\n";
 }
 
+// Also test the two columns known to be affected, so the patched run still exercises them.
+$tested = $flagged;
+foreach ([['csv_taxonomy_term:plant_type', 'crop_family'], ['csv_asset:animal', 'animal_type']] as [$id, $field]) {
+  $def = $manager->getDefinition($id);
+  $chain = $def['process'][$field];
+  $chain = isset($chain['plugin']) ? [$chain] : $chain;
+  $tested[$id][$field] = $chain[0]['source'];
+}
+$flagged = $tested;
+
 echo "Empirical: omit only that column (other flagged columns present but blank):\n";
 $n = 0;
 foreach ($flagged as $id => $fields) {
