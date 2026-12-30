@@ -1,0 +1,131 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index d4dcad4..18d7a1f 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+ 
+ - [Evaluate each Data Stream notification independently #1147](https://github.com/farmOS/farmOS/pull/1147)
+ - [Fix archived field default value mismatch for assets and plans #1148](https://github.com/farmOS/farmOS/pull/1148)
++- [Allow importing term CSVs without optional single-value term reference columns #1154](https://github.com/farmOS/farmOS/issues/1154)
+ 
+ ## [4.1.1] 2026-12-17
+ 
+diff --git a/modules/core/import/modules/csv/src/Plugin/Derivative/CsvImportMigrationBase.php b/modules/core/import/modules/csv/src/Plugin/Derivative/CsvImportMigrationBase.php
+index b2f7093..9a79626 100644
+--- a/modules/core/import/modules/csv/src/Plugin/Derivative/CsvImportMigrationBase.php
++++ b/modules/core/import/modules/csv/src/Plugin/Derivative/CsvImportMigrationBase.php
+@@ -261,6 +261,15 @@ abstract class CsvImportMigrationBase extends DeriverBase implements ContainerDe
+ 
+         // Term reference.
+         elseif ($field_definition->getSetting('target_type') == 'taxonomy_term') {
++          // The term_lookup plugin cannot handle NULL, which is what an omitted
++          // CSV column provides. Multiple value fields are already handled
++          // below, so only skip empty values on single value fields.
++          if ($field_definition->getFieldStorageDefinition()->getCardinality() === 1) {
++            $process[] = [
++              'plugin' => 'skip_on_empty',
++              'method' => 'process',
++            ];
++          }
+           $process[] = [
+             'plugin' => 'term_lookup',
+             'bundle' => $field_definition->getSetting('handler_settings')['target_bundles'],
+diff --git a/modules/core/import/modules/csv/tests/modules/farm_import_csv_test/artifacts/plant-types-with-crop-family.csv b/modules/core/import/modules/csv/tests/modules/farm_import_csv_test/artifacts/plant-types-with-crop-family.csv
+new file mode 100644
+index 0000000..60d653e
+--- /dev/null
++++ b/modules/core/import/modules/csv/tests/modules/farm_import_csv_test/artifacts/plant-types-with-crop-family.csv
+@@ -0,0 +1,4 @@
++name,description,crop family
++Almond,Tree nut,
++Potato,Tuber,Nightshade
++Tomato,Fruit,Nonexistent
+diff --git a/modules/core/import/modules/csv/tests/modules/farm_import_csv_test/artifacts/plant-types-without-crop-family.csv b/modules/core/import/modules/csv/tests/modules/farm_import_csv_test/artifacts/plant-types-without-crop-family.csv
+new file mode 100644
+index 0000000..fb9899c
+--- /dev/null
++++ b/modules/core/import/modules/csv/tests/modules/farm_import_csv_test/artifacts/plant-types-without-crop-family.csv
+@@ -0,0 +1,2 @@
++name,description
++Almond,Tree nut
+diff --git a/modules/core/import/modules/csv/tests/src/Kernel/TermReferenceCsvImportTest.php b/modules/core/import/modules/csv/tests/src/Kernel/TermReferenceCsvImportTest.php
+new file mode 100644
+index 0000000..2de8097
+--- /dev/null
++++ b/modules/core/import/modules/csv/tests/src/Kernel/TermReferenceCsvImportTest.php
+@@ -0,0 +1,75 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Drupal\Tests\farm_import_csv\Kernel;
++
++use Drupal\taxonomy\Entity\Term;
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
++
++/**
++ * Tests for single value term reference columns in term CSV importers.
++ *
++ * The plant_type vocabulary has an optional, single value "crop family" term
++ * reference.
++ */
++#[Group('farm')]
++#[RunTestsInSeparateProcesses]
++class TermReferenceCsvImportTest extends CsvImportTestBase {
++
++  /**
++   * {@inheritdoc}
++   */
++  protected static $modules = [
++    'farm_plant_type',
++  ];
++
++  /**
++   * {@inheritdoc}
++   */
++  public function setUp(): void {
++    parent::setUp();
++    $this->installConfig(['farm_plant_type']);
++
++    // Create a crop family term to reference.
++    Term::create(['name' => 'Nightshade', 'vid' => 'crop_family'])->save();
++  }
++
++  /**
++   * Test that the optional term reference column can be omitted.
++   */
++  public function testOmittedColumn() {
++    $this->importCsv('plant-types-without-crop-family.csv', 'csv_taxonomy_term:plant_type');
++    $terms = \Drupal::entityTypeManager()->getStorage('taxonomy_term')->loadByProperties(['vid' => 'plant_type']);
++    $this->assertCount(1, $terms);
++    $term = reset($terms);
++    $this->assertEquals('Almond', $term->label());
++    $this->assertEmpty($term->get('crop_family')->referencedEntities());
++  }
++
++  /**
++   * Test blank, valid, and invalid values in the term reference column.
++   */
++  public function testBlankValidAndInvalidValues() {
++    $this->importCsv('plant-types-with-crop-family.csv', 'csv_taxonomy_term:plant_type');
++    $terms = \Drupal::entityTypeManager()->getStorage('taxonomy_term')->loadByProperties(['vid' => 'plant_type']);
++    $by_name = [];
++    foreach ($terms as $term) {
++      $by_name[$term->label()] = $term;
++    }
++
++    // A blank value is supported.
++    $this->assertArrayHasKey('Almond', $by_name);
++    $this->assertEmpty($by_name['Almond']->get('crop_family')->referencedEntities());
++
++    // A valid reference is supported.
++    $this->assertArrayHasKey('Potato', $by_name);
++    $this->assertEquals('Nightshade', $by_name['Potato']->get('crop_family')->referencedEntities()[0]->label());
++
++    // A nonempty reference to a term that does not exist skips the row.
++    $this->assertArrayNotHasKey('Tomato', $by_name);
++    $this->assertCount(2, $terms);
++  }
++
++}
