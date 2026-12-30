@@ -1,0 +1,5 @@
+timestamp,name,assets,locations,quantity,quantity units,quantity measure,quantity label,lot number,notes,status
+2026-06-10,Harvest wheat,Wheat 2025-26,Wheat Field 1,90000,lbs,weight,grain,DEMO-WHT-H01,Grain harvested at maturity.,done
+2026-07-20,Harvest potatoes,Russet Potatoes 2026,Potato Field 1,180000,lbs,weight,tubers,DEMO-POT-H01,Vines killed and tubers dug.,done
+2026-08-28,Harvest almonds,Almond Block 1,North Orchard Block,52000,lbs,weight,in-shell,DEMO-ALM-H01,Trees shaken and nuts swept.,done
+2026-10-05,Harvest wine grapes,Cabernet Block A,Vineyard Block A,38,tons,weight,fruit,DEMO-GRP-H01,Machine harvest.,done

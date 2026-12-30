@@ -1,0 +1,6 @@
+name,parents,land type,notes
+Demo Farm Property,,property,Synthetic demonstration property. Not a real location.
+North Orchard Block,Demo Farm Property,field,Almond orchard.
+Vineyard Block A,Demo Farm Property,field,Wine grape vineyard.
+Potato Field 1,Demo Farm Property,field,Spring potatoes.
+Wheat Field 1,Demo Farm Property,field,Winter-sown wheat.

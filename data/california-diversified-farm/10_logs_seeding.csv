@@ -1,0 +1,3 @@
+timestamp,name,assets,locations,quantity,quantity units,quantity measure,quantity label,lot number,source,notes,is movement,status
+2025-11-20,Sow winter wheat,Wheat 2025-26,Wheat Field 1,3000,lbs,weight,seed,DEMO-WHT-01,Demo Seed Supply,Drilled after fall rains.,true,done
+2026-03-10,Plant seed potatoes,Russet Potatoes 2026,Potato Field 1,5000,lbs,weight,seed,DEMO-POT-01,Demo Seed Supply,Cut seed pieces planted.,true,done

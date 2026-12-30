@@ -1,0 +1,4 @@
+timestamp,name,assets,locations,quantity,quantity units,quantity measure,quantity label,notes,status
+2026-02-20,Check almond bloom,Almond Block 1,North Orchard Block,,,,,Early bloom beginning.,done
+2026-05-10,Check potato emergence,Russet Potatoes 2026,Potato Field 1,,,,,Uniform emergence.,done
+2026-06-01,Check reservoir level,Irrigation Reservoir,,80,%,value,full,Level adequate for the irrigation season.,done

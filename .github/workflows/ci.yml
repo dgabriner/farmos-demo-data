@@ -1,0 +1,57 @@
+name: CI
+# Static checks, then a real import into a throwaway farmOS container.
+# Everything runs on the GitHub-hosted runner; no data leaves it.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FARMOS_IMAGE: farmos/farmos:4.x
+  DATASET: data/california-diversified-farm
+  MODULES: >-
+    farm_import_csv farm_land farm_land_types farm_structure farm_structure_types
+    farm_water farm_equipment farm_equipment_type farm_plant farm_plant_type
+    farm_season farm_transplanting farm_seeding farm_input farm_activity
+    farm_maintenance farm_observation farm_harvest
+
+jobs:
+  static:
+    name: Static checks (not an import test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest discover -s tests
+      - run: python3 farmos_csv_check.py "$DATASET"
+
+  import:
+    name: Import into farmOS (4.x image, SQLite)
+    needs: static
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start farmOS container
+        run: |
+          docker run -d --name farmos "$FARMOS_IMAGE"
+          sleep 5
+          docker inspect --format='image: {{index .RepoDigests 0}}' "$FARMOS_IMAGE"
+          docker exec farmos mkdir -p /opt/drupal/web/sites/default/files
+      - name: Install farmOS (non-interactive, as in farmOS CI)
+        run: docker exec farmos drush site-install -y --db-url=sqlite://localhost/sites/default/files/db.sqlite --account-name=admin --account-pass=admin
+      - name: Enable modules used by the dataset
+        run: |
+          docker exec farmos drush en -y $MODULES
+          docker exec farmos drush cr
+      - name: Copy dataset and import script
+        run: |
+          docker exec farmos mkdir -p /opt/drupal/web/sites/default/files/demo
+          docker cp "$DATASET/." farmos:/opt/drupal/web/sites/default/files/demo/
+          docker cp scripts/import_csvs.php farmos:/tmp/import_csvs.php
+      - name: Import CSVs in file order
+        run: docker exec farmos drush php:script /tmp/import_csvs.php
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs farmos | tail -50

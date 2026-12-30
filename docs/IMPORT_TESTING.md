@@ -1,0 +1,34 @@
+# Import testing: what was run, and what was not
+
+## Static validation
+
+`farmos_csv_check.py` (Python stdlib) checks encoding, columns, required values, commas in
+names, term/asset/equipment references and their order, and date/number validity, using rules
+read from the farmOS 4.x importer source (`rules/farmos-4x.json`, farmOS commit `c5c2b59`).
+Result on the dataset: 0 errors, 0 warnings (also with `--strict`). 24 unit tests pass.
+This is not proof that an import succeeds.
+
+## Import test (CI)
+
+`.github/workflows/ci.yml`, job `import`, on a GitHub-hosted `ubuntu-latest` runner:
+
+- Image `farmos/farmos:4.x`; the successful run pulled digest
+  `sha256:ef2f4253f5ba79f75d8a853ffca609518be487a1c0dc3561efe9f174e9749298`.
+- Fresh site from `drush site-install` on SQLite; the modules listed in IMPORT.md enabled.
+- Each CSV imported with the matching `csv_taxonomy_term:*` / `csv_asset:*` / `csv_log:*`
+  migration, as farmOS's own tests do.
+- Pass criteria: every migration succeeds, imported rows equal CSV rows with no migration
+  messages, 14 assets and 21 logs exist, no log lacks an asset.
+- Result: all 15 files passed; plants resolved to their fields.
+- The first run **failed** and found a real defect (missing `crop family` column on
+  plant_type terms), now fixed in the data and the checker's rules.
+
+## Not done
+
+- Import through the farm_demo module (this repository's CSVs are not wired into it).
+- MySQL/MariaDB and PostgreSQL (only SQLite was used).
+- A tagged farmOS release (`4.x` is a moving tag; the digest above is the one tested).
+- Re-import behavior (whether a second import duplicates records).
+- Review by farmOS maintainers. Agronomic realism is not tested ([review](DATASET_REVIEW.md)).
+- A GitLab CI job on drupal.org, where farm_demo lives; this GitHub Actions workflow only
+  serves this repository.

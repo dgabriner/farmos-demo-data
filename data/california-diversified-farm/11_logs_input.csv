@@ -1,0 +1,4 @@
+timestamp,name,assets,locations,quantity,quantity units,quantity measure,quantity label,equipment,method,source,notes,status
+2026-04-10,Fertigate almonds,Almond Block 1,North Orchard Block,60,gal,volume,liquid fertilizer,,Fertigation,Demo Ag Supply,Liquid fertilizer injected through the drip system.,done
+2026-04-25,Apply sulfur to vineyard,Cabernet Block A,Vineyard Block A,250,lbs,weight,wettable sulfur,Air-Blast Sprayer,Foliar spray,Demo Ag Supply,Wettable sulfur for powdery mildew prevention.,done
+2026-05-05,Side-dress potatoes,Russet Potatoes 2026,Potato Field 1,800,lbs,weight,granular fertilizer,,Side-dress,Demo Ag Supply,Granular nitrogen applied at hilling.,done

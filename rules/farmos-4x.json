@@ -1,0 +1,291 @@
+{
+  "_meta": {
+    "farmos_version": "4.x",
+    "farmos_commit": "c5c2b59",
+    "note": "Every rule below was read from the farmOS source paths in 'source'. Anything not listed here is deliberately NOT checked. Static checks only: passing them does not prove a real import will succeed.",
+    "csv_importer_base": "modules/core/import/modules/csv"
+  },
+  "term": {
+    "columns": [
+      "name",
+      "description",
+      "parent"
+    ],
+    "required": [
+      "name"
+    ],
+    "source": "migrations/csv_taxonomy_term.yml; src/Plugin/Derivative/CsvImportMigrationTerm.php",
+    "bundles": {
+      "plant_type": {
+        "columns": [
+          "crop family",
+          "companions",
+          "maturity days",
+          "harvest days",
+          "transplant days"
+        ],
+        "required_present": [
+          "crop family"
+        ],
+        "source": "modules/taxonomy/plant_type/config/install/field.field.taxonomy_term.plant_type.*.yml; CsvImportMigrationBase::addFieldMapping (single-valued term reference gets term_lookup without skip_on_empty); TermLookup::query uses trim() under strict_types. Observed in a real import: omitting the column raises TypeError 'trim(): Argument #1 must be of type string, null given'; a blank cell is fine."
+      }
+    }
+  },
+  "asset": {
+    "columns": [
+      "name",
+      "parents",
+      "notes",
+      "categories",
+      "flags",
+      "is location",
+      "is fixed",
+      "intrinsic geometry",
+      "archived"
+    ],
+    "required": [
+      "name"
+    ],
+    "source": "migrations/csv_asset.yml",
+    "bundles": {
+      "land": {
+        "columns": [
+          "land type"
+        ],
+        "source": "modules/asset/land/src/Plugin/Asset/AssetType/Land.php"
+      },
+      "structure": {
+        "columns": [
+          "structure type"
+        ],
+        "source": "modules/asset/structure/src/Plugin/Asset/AssetType/Structure.php"
+      },
+      "water": {
+        "columns": [],
+        "source": "modules/asset/water/src/Plugin/Asset/AssetType/Water.php (no bundle fields found)"
+      },
+      "equipment": {
+        "columns": [
+          "equipment type",
+          "manufacturer",
+          "model",
+          "serial number",
+          "id tag",
+          "id tag type",
+          "id tag location"
+        ],
+        "source": "modules/asset/equipment/src/Plugin/Asset/AssetType/Equipment.php; test fixture equipment.csv"
+      },
+      "plant": {
+        "columns": [
+          "plant type",
+          "season"
+        ],
+        "required": [
+          "plant type"
+        ],
+        "source": "modules/asset/plant/src/Plugin/Asset/AssetType/Plant.php (plant_type required)"
+      }
+    }
+  },
+  "log": {
+    "columns": [
+      "name",
+      "timestamp",
+      "assets",
+      "locations",
+      "quantity",
+      "quantity measure",
+      "quantity units",
+      "quantity label",
+      "notes",
+      "categories",
+      "flags",
+      "geometry",
+      "is movement",
+      "status",
+      "equipment"
+    ],
+    "required": [
+      "timestamp"
+    ],
+    "source": "migrations/csv_log.yml; modules/asset/equipment/src/Hook/FieldHooks.php (equipment base field)",
+    "bundles": {
+      "transplanting": {
+        "columns": []
+      },
+      "seeding": {
+        "columns": [
+          "lot number",
+          "purchase date",
+          "source"
+        ],
+        "source": "modules/log/seeding/src/Plugin/Log/LogType/Seeding.php"
+      },
+      "input": {
+        "columns": [
+          "lot number",
+          "method",
+          "purchase date",
+          "source"
+        ],
+        "source": "modules/log/input/src/Plugin/Log/LogType/Input.php"
+      },
+      "activity": {
+        "columns": []
+      },
+      "maintenance": {
+        "columns": []
+      },
+      "observation": {
+        "columns": []
+      },
+      "harvest": {
+        "columns": [
+          "lot number"
+        ],
+        "source": "modules/log/harvest/src/Plugin/Log/LogType/Harvest.php"
+      }
+    }
+  },
+  "references": [
+    {
+      "kind": "asset",
+      "column": "parents",
+      "target": "asset",
+      "source": "csv_asset.yml (explode on comma, asset_lookup)"
+    },
+    {
+      "kind": "log",
+      "column": "assets",
+      "target": "asset",
+      "source": "csv_log.yml"
+    },
+    {
+      "kind": "log",
+      "column": "locations",
+      "target": "asset",
+      "source": "csv_log.yml"
+    },
+    {
+      "kind": "log",
+      "column": "equipment",
+      "target": "asset",
+      "target_bundles": [
+        "equipment"
+      ],
+      "source": "equipment FieldHooks.php (target_bundle equipment)"
+    },
+    {
+      "kind": "asset",
+      "column": "categories",
+      "target": "term:asset_category",
+      "source": "csv_asset.yml term_lookup"
+    },
+    {
+      "kind": "log",
+      "column": "categories",
+      "target": "term:log_category",
+      "source": "csv_log.yml term_lookup"
+    },
+    {
+      "kind": "asset",
+      "bundle": "plant",
+      "column": "plant type",
+      "target": "term:plant_type",
+      "source": "Plant.php target_bundle; term_lookup skips rows when the term is missing"
+    },
+    {
+      "kind": "asset",
+      "bundle": "plant",
+      "column": "season",
+      "target": "term:season",
+      "source": "Plant.php"
+    },
+    {
+      "kind": "asset",
+      "bundle": "equipment",
+      "column": "equipment type",
+      "target": "term:equipment_type",
+      "source": "Equipment.php target_bundle equipment_type"
+    }
+  ],
+  "multi_value_columns": [
+    "parents",
+    "assets",
+    "locations",
+    "equipment",
+    "categories",
+    "flags",
+    "plant type",
+    "season"
+  ],
+  "multi_value_source": "explode on ',' in csv_asset.yml / csv_log.yml / CsvImportMigrationBase.php",
+  "lookups_case_insensitive_source": "AssetLookup.php and TermLookup.php set ignore_case TRUE and skip the row when nothing matches",
+  "date_columns": [
+    "timestamp",
+    "purchase date"
+  ],
+  "boolean_columns": [
+    "is location",
+    "is fixed",
+    "archived",
+    "is movement"
+  ],
+  "enums": {
+    "status": {
+      "values": [
+        "pending",
+        "done",
+        "abandoned"
+      ],
+      "source": "csv_log.yml column description"
+    },
+    "quantity measure": {
+      "values": [
+        "count",
+        "length",
+        "weight",
+        "area",
+        "volume",
+        "time",
+        "temperature",
+        "pressure",
+        "water_content",
+        "value",
+        "rate",
+        "rating",
+        "ratio",
+        "probability",
+        "speed"
+      ],
+      "source": "modules/core/quantity/src/QuantityHelper.php (measure keys)"
+    },
+    "land type": {
+      "values": [
+        "bed",
+        "field",
+        "landmark",
+        "paddock",
+        "property",
+        "other"
+      ],
+      "source": "farm_land.land_type.* config; servers can customise these"
+    },
+    "structure type": {
+      "values": [
+        "building",
+        "greenhouse",
+        "other"
+      ],
+      "source": "farm_structure.structure_type.* config; servers can customise these"
+    }
+  },
+  "heuristics": {
+    "note": "Not importer rules. Plausibility checks only.",
+    "planting_log_bundles": [
+      "seeding",
+      "transplanting"
+    ]
+  }
+}

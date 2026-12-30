@@ -1,0 +1,5 @@
+timestamp,name,assets,locations,quantity,quantity units,quantity measure,quantity label,equipment,notes,status
+2026-04-18,Irrigate wheat,Wheat 2025-26,Wheat Field 1,200000,gal,volume,applied,Irrigation Pump 1,Spring irrigation from the reservoir.,done
+2026-06-02,Irrigate potatoes,Russet Potatoes 2026,Potato Field 1,300000,gal,volume,applied,Irrigation Pump 1,Sprinkler irrigation.,done
+2026-06-15,Irrigate almonds,Almond Block 1,North Orchard Block,420000,gal,volume,applied,Irrigation Pump 1,Drip irrigation set.,done
+2026-06-20,Irrigate vineyard,Cabernet Block A,Vineyard Block A,120000,gal,volume,applied,Irrigation Pump 1,Drip irrigation set.,done
