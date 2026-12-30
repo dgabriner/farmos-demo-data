@@ -1,4 +1,4 @@
-import datetime, json, os, shutil, sys, tempfile, unittest
+import datetime, io, json, os, shutil, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import farmos_csv_check as fc
@@ -134,6 +134,55 @@ class IdentifiersAndReferences(Base):
     def test_equipment_reference_must_be_equipment(self):
         rep = self.run_check({"07_logs_harvest.csv": "timestamp,name,assets,equipment\n2026-08-28,H,Almond Block,North Block\n"})
         self.assertHas(rep, "07_logs_harvest.csv", 2, fc.ERROR, "a land asset")
+
+
+class FixHints(Base):
+    """Messages should say how to fix the problem, based on how the importer matches text."""
+
+    def test_misspelled_required_column_says_rename(self):
+        # 'crop_family' (underscore) is a typical misspelling of the importer column 'crop family'.
+        rep = self.run_check({"01_terms_plant_type.csv": "name,crop_family\nAlmond,\n"})
+        self.assertHas(rep, "01_terms_plant_type.csv", 1, fc.ERROR, "Fix: rename your column 'crop_family' to 'crop family'")
+        self.assertHas(rep, "01_terms_plant_type.csv", 1, fc.WARNING, "rename it to 'crop family'")
+
+    def test_missing_column_says_add_header(self):
+        rep = self.run_check({"01_terms_plant_type.csv": "name\nAlmond\n"})
+        self.assertHas(rep, "01_terms_plant_type.csv", 1, fc.ERROR, "Fix: add a 'crop family' header to row 1")
+
+    def test_wrong_case_required_header(self):
+        rep = self.run_check({"05_assets_plant.csv": "Name,plant type\nAlmond Block,Almond\n"})
+        self.assertHas(rep, "05_assets_plant.csv", 1, fc.ERROR, "Fix: rename your column 'Name' to 'name'")
+
+    def test_unrelated_unknown_column_lists_valid_columns(self):
+        rep = self.run_check({"02_terms_equipment_type.csv": "name,zzzz\nTractor,x\n"})
+        self.assertHas(rep, "02_terms_equipment_type.csv", 1, fc.WARNING, "Valid columns:")
+        self.assertEqual(rep.count(fc.ERROR), 0)
+
+    def test_misspelled_asset_reference_suggests_name(self):
+        rep = self.run_check({"07_logs_harvest.csv": "timestamp,name,assets\n2026-08-28,H,Almond Blok\n"})
+        self.assertHas(rep, "07_logs_harvest.csv", 2, fc.ERROR, "did you mean 'Almond Block'?")
+
+    def test_misspelled_term_reference_suggests_name(self):
+        rep = self.run_check({"05_assets_plant.csv": "name,plant type\nAlmond Block,Almnd\n"})
+        self.assertHas(rep, "05_assets_plant.csv", 2, fc.ERROR, "did you mean 'Almond'?")
+
+    def test_unrelated_missing_reference_mentions_external_flag(self):
+        rep = self.run_check({"07_logs_harvest.csv": "timestamp,name,assets\n2026-08-28,H,Zzz\n"})
+        self.assertHas(rep, "07_logs_harvest.csv", 2, fc.ERROR, "--allow-external-refs")
+
+    def test_fixture_directory_end_to_end(self):
+        import contextlib
+        fixture = os.path.join(os.path.dirname(__file__), "fixtures", "invalid_typos")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = fc.main([fixture, "--today", "2026-12-27"])
+        text = out.getvalue()
+        self.assertEqual(code, 1)
+        for fragment in ("01_terms_plant_type.csv:1: ERROR", "rename your column 'crop_family' to 'crop family'",
+                         "03_assets_plant.csv:1: ERROR: required column 'name' is missing",
+                         "04_logs_harvest.csv:2: ERROR: 'locations' references asset 'North Blok'",
+                         "did you mean 'North Block'?"):
+            self.assertIn(fragment, text)
 
 
 class Heuristics(Base):

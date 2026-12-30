@@ -12,7 +12,7 @@ the import order; files are processed in name order):
     NN_assets_<bundle>.csv        e.g. 04_assets_land.csv
     NN_logs_<bundle>[_label].csv  e.g. 12_logs_activity_irrigation.csv
 """
-import argparse, csv, datetime, io, json, os, re, sys
+import argparse, csv, datetime, difflib, io, json, os, re, sys
 
 ERROR, WARNING = "ERROR", "WARNING"
 DEFAULT_RULES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules", "farmos-4x.json")
@@ -36,6 +36,36 @@ class Report:
         for f, r, sev, msg in sorted(self.items, key=lambda i: (i[0], i[1], i[2])):
             lines.append(f"{f}:{r}: {sev}: {msg}" if r else f"{f}: {sev}: {msg}")
         return lines
+
+
+def _norm(text):
+    return re.sub(r"[\s_\-]+", " ", text.strip()).lower()
+
+
+def suggest(value, candidates):
+    """Closest candidate to value (same words with other case/underscores, or a small typo), else None."""
+    by_norm = {}
+    for c in candidates:
+        by_norm.setdefault(_norm(c), c)
+    n = _norm(value)
+    if n in by_norm:
+        return by_norm[n]
+    close = difflib.get_close_matches(n, list(by_norm), n=1, cutoff=0.8)
+    return by_norm[close[0]] if close else None
+
+
+def _likely_for(header, allowed, col):
+    """{col: header} when an unrecognised header looks like a misspelling of the importer column col."""
+    for h in header:
+        if h.strip() not in allowed and suggest(h, [col]):
+            return {col: h}
+    return {}
+
+
+def _fix_missing(col, likely):
+    if col in likely:
+        return f"Fix: rename your column '{likely[col]}' to '{col}'."
+    return f"Fix: add a '{col}' header to row 1 of the file."
 
 
 def classify(name, bundles_by_kind):
@@ -133,17 +163,27 @@ def check(directory, rules, today=None, allow_external=False):
             allowed = set(rules["term"]["columns"]) | set(tb.get("columns", [])); required = rules["term"]["required"]
             for col in tb.get("required_present", []):
                 if col not in header:
-                    rep.add(ERROR, fname, 1, f"column '{col}' must be present (blank cells are fine); a CSV without it makes the {bundle} importer throw an exception")
+                    rep.add(ERROR, fname, 1, f"column '{col}' must be present (blank cells are fine); a CSV without it makes the {bundle} importer throw an exception. {_fix_missing(col, _likely_for(header, allowed, col))}")
         else:
             spec = rules[kind]
             allowed = set(spec["columns"]) | set(spec["bundles"][bundle].get("columns", []))
             required = list(spec["required"]) + spec["bundles"][bundle].get("required", [])
+        # Headers are matched by exact text (importer column names use spaces, e.g. 'crop family').
+        # Work out which unknown headers look like a misspelled importer column.
+        present = {h.strip() for h in header}
+        likely = {}  # importer column -> the header that was probably meant to be it
         for h in header:
-            if h.strip() not in allowed:
-                rep.add(WARNING, fname, 1, f"column '{h}' is not an importer column for {kind} '{bundle}' (data would be ignored or fail; not verified)")
+            if h.strip() in allowed:
+                continue
+            guess = suggest(h, [a for a in allowed if a not in present])
+            if guess:
+                likely.setdefault(guess, h)
+                rep.add(WARNING, fname, 1, f"column '{h}' is not an importer column for {kind} '{bundle}' and would be ignored. Fix: rename it to '{guess}' (the importer matches header text exactly)")
+            else:
+                rep.add(WARNING, fname, 1, f"column '{h}' is not an importer column for {kind} '{bundle}' (data would be ignored or fail; not verified). Valid columns: {', '.join(sorted(allowed))}")
         for col in required:
             if col not in header:
-                rep.add(ERROR, fname, 1, f"required column '{col}' is missing")
+                rep.add(ERROR, fname, 1, f"required column '{col}' is missing. {_fix_missing(col, likely)}")
 
         for ri, raw_row in enumerate(rows, start=2):
             if not any(c.strip() for c in raw_row):
@@ -173,7 +213,7 @@ def check(directory, rules, today=None, allow_external=False):
                     if key in terms:
                         rep.add(WARNING, fname, ri, f"term '{nm}' duplicates {names[terms[key][0]]}:{terms[key][1]} in vocabulary '{bundle}'")
                     else:
-                        terms[key] = (fi, ri)
+                        terms[key] = (fi, ri, nm)
 
             # Value checks.
             for col in rules["boolean_columns"]:
@@ -234,7 +274,15 @@ def check(directory, rules, today=None, allow_external=False):
             what = f"term in '{vocab}'"
         if not found:
             sev = WARNING if allow_external else ERROR
-            rep.add(sev, fname, ri, f"'{ref['column']}' references {what} '{name}' that is not defined in this dataset (the importer skips the row if it does not exist on the server)")
+            if target == "asset":
+                pool = [v[3] for v in assets.values() if not ref.get("target_bundles") or v[2] in ref["target_bundles"]]
+            else:
+                pool = [v[2] for (voc, _), v in terms.items() if voc == vocab]
+            near = suggest(name, pool)
+            hint = f" Fix: check the spelling; did you mean '{near}'?" if near else ""
+            if not allow_external:
+                hint += " If it already exists in farmOS, re-run with --allow-external-refs." if not near else ""
+            rep.add(sev, fname, ri, f"'{ref['column']}' references {what} '{name}' that is not defined in this dataset (the importer skips the row if it does not exist on the server).{hint}")
         elif (found[0], found[1]) >= (fi, ri):
             rep.add(ERROR, fname, ri, f"'{ref['column']}' references {what} '{name}' defined later at {names[found[0]]}:{found[1]}; import order would skip this row")
 

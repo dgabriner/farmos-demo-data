@@ -5,7 +5,7 @@
 `farmos_csv_check.py` (Python stdlib) checks encoding, columns, required values, commas in
 names, term/asset/equipment references and their order, and date/number validity, using rules
 read from the farmOS 4.x importer source (`rules/farmos-4x.json`, farmOS commit `c5c2b59`).
-Result on the dataset: 0 errors, 0 warnings (also with `--strict`). 34 unit tests pass (24 for the checker, 10 for the experimental scenario selector).
+Result on the dataset: 0 errors, 0 warnings (also with `--strict`). 42 unit tests pass (32 for the checker, 10 for the experimental scenario selector).
 This is not proof that an import succeeds.
 
 ## Import test (CI)

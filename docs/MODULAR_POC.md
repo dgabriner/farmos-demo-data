@@ -50,7 +50,7 @@ Cabernet Block A to Vineyard Block A). The combined selection equals the union o
 single selections (checked in a unit test; the full-dataset row is the union of all three crops plus base); the 14 shared records (4 terms, 6 assets and 4 logs, all from
 `farm-base`) appear once: 22 + 21 records selected separately, 29 combined.
 
-Each row is a separate job with its own fresh container. Job times: under about a minute each. Static job: 34 unit tests (24 existing + 10 new), and the
+Each row is a separate job with its own fresh container. Job times: under about a minute each. Static job: 42 unit tests (32 checker + 10 selector), and the
 `--strict` checker on six selections. CI also runs `diff -r` between the `all` selection and the
 original dataset: identical.
 
@@ -94,10 +94,8 @@ Without that, "0 mismatches" would say little.
 
 ## Status
 
-The branch is based on `main` at `a952344`. A separate CSV-checker usability branch
-(`feature/csv-check-usability`) is being finalized independently and touches `README.md` and
-`docs/IMPORT_TESTING.md` too; this branch will be synchronized and re-tested after it merges.
-The dataset files are identical to `main`.
+The branch has been synchronized with `main` at `60f938f` (the CSV-checker usability changes), with
+both sets of changes kept, and re-tested. The dataset files are identical to `main`.
 
 ## Limits of this experiment
 
