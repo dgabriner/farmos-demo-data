@@ -12,8 +12,10 @@ This is not proof that an import succeeds.
 
 `.github/workflows/ci.yml`, job `import`, on a GitHub-hosted `ubuntu-latest` runner:
 
-- Image `farmos/farmos:4.x`; the successful run pulled digest
-  `sha256:ef2f4253f5ba79f75d8a853ffca609518be487a1c0dc3561efe9f174e9749298`.
+- Image `farmos/farmos:4.x` (a moving tag). Passing runs pulled digest
+  `sha256:ef2f4253f5ba79f75d8a853ffca609518be487a1c0dc3561efe9f174e9749298` (2026-12-28, in the
+  author's private working repo) and `sha256:a4414955649d669ac088369390c8815069b6ff0aa1282f6e963063bf1adca7a1`
+  (2026-12-30, first run of this repository).
 - Fresh site from `drush site-install` on SQLite; the modules listed in IMPORT.md enabled.
 - Each CSV imported with the matching `csv_taxonomy_term:*` / `csv_asset:*` / `csv_log:*`
   migration, as farmOS's own tests do.
